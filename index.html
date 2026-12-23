@@ -1,0 +1,65 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نواة | نظام تطوير الأعضاء</title>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0b2350;--blue:#1f6feb;--bg:#f3f7fd;--card:#fff;--ink:#0b2350;--line:#cfdcf2}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#071633;--card:#0e2249;--ink:#eef4ff;--line:#284377}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Alexandria,Tahoma,sans-serif;line-height:1.8}
+header{background:var(--navy);color:#fff;padding:18px;border-bottom:5px solid var(--blue);display:flex;justify-content:space-between;align-items:center}
+main{max-width:720px;margin:auto;padding:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+h2{font-size:1.05rem;margin:0 0 8px}
+input,select,textarea,button{font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:100%;box-sizing:border-box}
+input,textarea{width:100%;margin-bottom:8px}input[type=checkbox]{width:auto}
+button{background:var(--blue);color:#fff;border:0;cursor:pointer}
+.row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+</style></head><body>
+<header><b>نواة</b><span id="top"></span></header><main id="app">جارٍ التحميل…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ضع بيانات مشروعك هنا
+const URL_='https://rzbnwljdpwucsuntibcy.supabase.co', KEY='sb_publishable_4lhfIfUW0yd-1rpYGv8hbw_dI9h6Ylm';
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const R={president:'رئيس الأسرة',hr:'HR',head:'رئيس لجنة',member:'عضو'}, S={todo:'لم تبدأ',doing:'جارية',done:'تمت'};
+let db,me,cur;
+if(URL_.startsWith('PUT'))app.textContent='ضع رابط مشروع Supabase والمفتاح داخل index.html أولًا (راجع ملف الخطوات).';
+else{db=supabase.createClient(URL_,KEY);start()}
+async function ok(q){const{data,error}=await q;if(error){alert('لم تتم العملية: '+error.message);throw error}return data}
+async function start(){
+ const{data:{session}}=await db.auth.getSession();
+ if(!session)return login();
+ me=await ok(db.from('profiles').select().eq('id',session.user.id).single());
+ $('#top').innerHTML='<button onclick="start()">صفحتي والقائمة</button> <button onclick="out()">خروج</button>';
+ show(me.id)}
+async function out(){await db.auth.signOut();location.reload()}
+function login(){app.innerHTML=`<section><h2>تسجيل الدخول أو حساب جديد</h2><input id="em" type="email" placeholder="البريد الإلكتروني"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="sign(0)">دخول</button><hr><input id="nm" placeholder="الاسم (للحساب الجديد)"><input id="un" placeholder="الجامعة"><input id="fc" placeholder="الكلية"><button onclick="sign(1)">إنشاء حساب</button></section>`}
+async function sign(n){const c={email:$('#em').value,password:$('#pw').value};
+ await ok(n?db.auth.signUp({...c,options:{data:{name:$('#nm').value,university:$('#un').value,faculty:$('#fc').value}}}):db.auth.signInWithPassword(c));start()}
+const get=(t,id)=>ok(db.from(t).select().eq('member_id',id).order('id'));
+async function show(id){
+ cur=id;const admin=['president','hr'].includes(me.role), own=id===me.id;
+ const all=await ok(db.from('profiles').select().order('name'));
+ const p=all.find(x=>x.id===id);
+ const[t,k,g]=await Promise.all(['tasks','skills','goals'].map(x=>get(x,id)));
+ const ev=own||admin?await get('evaluations',id):[];
+ const month=new Date().toLocaleDateString('en-CA').slice(0,7);
+ const due=t.filter(x=>x.due.startsWith(month)&&(x.status==='done'||x.due<new Date().toLocaleDateString('en-CA')));
+ const com=due.length?Math.round(100*due.filter(x=>x.done_at&&x.done_at<=x.due).length/due.length)+'%':'لا توجد مهام محسوبة بعد';
+ let h='';
+ if(all.length>1)h+=`<section><h2>${admin?'كل الأعضاء':'أعضاء لجنتي'} (${all.length})</h2><select onchange="show(this.value)">${all.map(x=>`<option value="${x.id}" ${x.id===id?'selected':''}>${esc(x.name)} - ${esc(x.committee)}</option>`).join('')}</select></section>`;
+ h+=`<section><h2>${esc(p.name)}</h2>${esc(p.university)}، ${esc(p.faculty)}<br>اللجنة: ${esc(p.committee||'لم تحدد')} | المنصب: ${esc(p.position)} | الصلاحية: ${R[p.role]}</section>`;
+ if(me.role==='president')h+=`<section><h2>تعديل اللجنة والصلاحية</h2><input id="co" value="${esc(p.committee)}" placeholder="اللجنة"><input id="po" value="${esc(p.position)}" placeholder="المنصب"><select id="ro">${Object.keys(R).map(r=>`<option value="${r}" ${r===p.role?'selected':''}>${R[r]}</option>`).join('')}</select> <button onclick="saveP()">حفظ</button></section>`;
+ h+=`<section><h2>المهام</h2>${t.map(x=>`<div class="row"><span>${esc(x.title)}<br><small>التسليم ${x.due}</small></span><select onchange="setS(${x.id},this.value)">${Object.keys(S).map(s=>`<option value="${s}" ${s===x.status?'selected':''}>${S[s]}</option>`).join('')}</select></div>`).join('')||'لا توجد مهام.'}${admin||me.role==='head'?'<hr><input id="tt" placeholder="مهمة جديدة"><input id="td" type="date"><button onclick="add(\'tasks\',{title:val(\'tt\'),due:val(\'td\')})">إضافة المهمة</button>':''}</section>`;
+ h+=`<section><h2>المهارات</h2>${k.map(x=>`<div class="row">${x.kind==='has'?'عنده':'عايز يتعلم'}: ${esc(x.name)}</div>`).join('')}${own||admin?'<input id="sk" placeholder="اسم المهارة"><select id="sw"><option value="has">عندي</option><option value="wants">عايز أتعلمها</option></select> <button onclick="add(\'skills\',{name:val(\'sk\'),kind:val(\'sw\')})">إضافة المهارة</button>':''}</section>`;
+ h+=`<section><h2>الأهداف وخطة التطوير</h2>${g.map(x=>`<div class="row"><span><b>${esc(x.title)}</b><br>${esc(x.plan)}</span></div>`).join('')}${own||admin?'<input id="gt" placeholder="هدف الشهر"><input id="gp" placeholder="هتوصل له إزاي؟"><button onclick="add(\'goals\',{title:val(\'gt\'),plan:val(\'gp\')})">إضافة الهدف</button>':''}</section>`;
+ if(own||admin)h+=`<section><h2>التقييم</h2>الالتزام بالمواعيد هذا الشهر: <b>${com}</b>${ev.map(x=>`<div class="row">${x.month}: الجودة ${x.quality}/5، التفاعل ${x.engagement}/5<br>الخطوة الجاية: ${esc(x.next_step)}</div>`).join('')}${admin?`<hr><input id="eq" type="number" min="1" max="5" placeholder="جودة الشغل 1-5"><input id="ee" type="number" min="1" max="5" placeholder="التفاعل 1-5"><input id="en" placeholder="خطوة التطوير للشهر الجاي"><button onclick="saveE('${month}')">حفظ تقييم الشهر</button>`:''}</section>`;
+ if(admin){const n=await get('hr_notes',id);h+=`<section><h2>متابعة خاصة (HR ورئيس الأسرة)</h2>${n.map(x=>`<div class="row">${esc(x.note)}</div>`).join('')}<textarea id="hn" placeholder="ملاحظة متابعة، بدون تفاصيل صحية أو عائلية"></textarea><button onclick="add('hr_notes',{note:val('hn')})">إضافة الملاحظة</button></section>`}
+ if(own){const sg=await ok(db.from('suggestions').select().order('id',{ascending:false}));h+=`<section><h2>اقتراح أو مشكلة</h2><textarea id="sg"></textarea><label><input type="checkbox" id="an"> بدون اسم</label> <button onclick="send()">إرسال</button>${admin?sg.map(x=>`<div class="row">${esc(x.body)} (${esc(all.find(a=>a.id===x.author)?.name||'بدون اسم')})</div>`).join(''):''}</section>`}
+ app.innerHTML=h}
+const val=i=>$('#'+i).value.trim();
+async function add(t,o){await ok(db.from(t).insert({...o,member_id:cur}));show(cur)}
+async function setS(i,s){await ok(db.from('tasks').update({status:s}).eq('id',i));show(cur)}
+async function saveP(){await ok(db.from('profiles').update({committee:val('co'),position:val('po'),role:val('ro')}).eq('id',cur));show(cur)}
+async function saveE(month){await ok(db.from('evaluations').upsert({member_id:cur,month,quality:+val('eq'),engagement:+val('ee'),next_step:val('en')},{onConflict:'member_id,month'}));show(cur)}
+async function send(){await ok(db.from('suggestions').insert({body:val('sg'),author:$('#an').checked?null:me.id}));alert('تم الإرسال');show(cur)}
+</script></body></html>
