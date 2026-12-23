@@ -32,8 +32,8 @@ async function start(){
  $('#top').innerHTML='<button onclick="start()">صفحتي والقائمة</button> <button onclick="out()">خروج</button>';
  show(me.id)}
 async function out(){await db.auth.signOut();location.reload()}
-function login(){app.innerHTML=`<section><h2>تسجيل الدخول أو حساب جديد</h2><input id="em" type="email" placeholder="البريد الإلكتروني"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="sign(0)">دخول</button><hr><input id="nm" placeholder="الاسم (للحساب الجديد)"><input id="un" placeholder="الجامعة"><input id="fc" placeholder="الكلية"><button onclick="sign(1)">إنشاء حساب</button></section>`}
-async function sign(n){const c={email:$('#em').value,password:$('#pw').value};
+function login(){app.innerHTML=`<section><h2>تسجيل الدخول أو حساب جديد</h2><input id="em" type="email" dir="ltr" autocapitalize="off" placeholder="البريد الإلكتروني"><input id="pw" type="password" placeholder="كلمة السر"><button onclick="sign(0)">دخول</button><hr><input id="nm" placeholder="الاسم (للحساب الجديد)"><input id="un" placeholder="الجامعة"><input id="fc" placeholder="الكلية"><button onclick="sign(1)">إنشاء حساب</button></section>`}
+async function sign(n){const c={email:$('#em').value.replace(/[^\x21-\x7E]/g,'').toLowerCase(),password:$('#pw').value};
  await ok(n?db.auth.signUp({...c,options:{data:{name:$('#nm').value,university:$('#un').value,faculty:$('#fc').value}}}):db.auth.signInWithPassword(c));start()}
 const get=(t,id)=>ok(db.from(t).select().eq('member_id',id).order('id'));
 async function show(id){
